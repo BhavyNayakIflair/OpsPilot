@@ -20,7 +20,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { apiRequest } from '../../lib/api';
+// import { useApprovalCount } from '../../lib/approvalEvents'; 
+import { useApprovalCount } from '../../lib/approvalEvents'; // Updated import path
 import { useTranslation, type TranslationKey } from '../../i18n';
 import { Badge } from '../ui/Badge';
 import type { RoleType } from '../../types/auth';
@@ -94,7 +95,9 @@ const roleLabels: Record<RoleType, TranslationKey> = {
 export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { user } = useAuth();
   const { t } = useTranslation();
-  const [approvalCount, setApprovalCount] = React.useState(0);
+
+  // Live pending-approvals count (event-driven + route change + focus + polling)
+  const approvalCount = useApprovalCount();
 
   // Tracks whether the nav list is scrolled to its edges so the soft fade
   // hints only appear when there is more content in that direction.
@@ -108,14 +111,6 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       top: el.scrollTop <= 2,
       bottom: el.scrollTop + el.clientHeight >= el.scrollHeight - 2,
     });
-  }, []);
-
-  React.useEffect(() => {
-    let active = true;
-    void apiRequest<{ id: string }[]>('/workflows/approvals').then((items) => {
-      if (active) setApprovalCount(items.length);
-    }).catch(() => undefined);
-    return () => { active = false; };
   }, []);
 
   React.useEffect(() => {
@@ -180,6 +175,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
               <div className="space-y-0.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
+                  const isApprovals = item.path === '/approvals';
                   return (
                     <NavLink
                       key={item.path}
@@ -211,13 +207,13 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
                             <span className="truncate">{t(item.name)}</span>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
-                            {item.isAi && (
-                              <Badge variant="ai">AI</Badge>
+                            {item.isAi && <Badge variant="ai">AI</Badge>}
+                            {isApprovals && approvalCount > 0 && (
+                              <span aria-live="polite" aria-label={`${approvalCount} pending approvals`}>
+                                <Badge variant="count">{approvalCount > 99 ? '99+' : approvalCount}</Badge>
+                              </span>
                             )}
-                            {item.path === '/approvals' && approvalCount > 0 && (
-                              <Badge variant="count">{approvalCount}</Badge>
-                            )}
-                            {item.badge && item.path !== '/approvals' && (
+                            {item.badge && !isApprovals && (
                               <Badge variant="new">{t(item.badge)}</Badge>
                             )}
                           </div>
